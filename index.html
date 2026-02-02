@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reading Challenge - Dynamic Music</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Montserrat:wght@900&display=swap');
+
+        :root {
+            --bg-color: #000000;
+            --card-bg: rgba(20, 20, 20, 0.95);
+            --active-color: #ccff00; 
+            --text-color: #ffffff;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--bg-color);
+            font-family: 'Montserrat', sans-serif;
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* --- ✨ 배경 별빛 --- */
+        #stars-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+        }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0.5; animation: moveStar linear infinite; }
+        @keyframes moveStar { from { transform: translateY(0); } to { transform: translateY(100vh); } }
+
+        /* --- 🔙 왼쪽 상단 뒤로가기 화살표 (중앙 정렬) --- */
+        #top-left-back {
+            position: fixed; top: 25px; left: 25px; width: 54px; height: 54px;
+            background: rgba(255, 255, 255, 0.05); color: var(--text-color);
+            border: 2px solid #444; border-radius: 50%; cursor: pointer;
+            z-index: 1000; display: none; justify-content: center; align-items: center;
+            transition: all 0.2s; font-size: 2.2rem; line-height: 1; padding: 0 4px 6px 0; 
+        }
+        #top-left-back:hover { border-color: var(--active-color); color: var(--active-color); box-shadow: 0 0 20px var(--active-color); transform: scale(1.1); }
+
+        #game-container { text-align: center; width: 90%; max-width: 1000px; z-index: 10; position: relative; }
+        #status-bar { font-size: 1.8rem; letter-spacing: 5px; margin-bottom: 20px; color: var(--active-color); text-shadow: 0 0 15px var(--active-color); font-weight: 900; }
+
+        .screen { display: none; flex-direction: column; gap: 20px; animation: fadeIn 0.4s ease-out; max-height: 85vh; }
+        .active { display: flex; }
+        .scrollable-menu { overflow-y: auto; padding: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; background: rgba(255,255,255,0.03); border-radius: 20px; border: 1px solid #222; }
+        .scrollable-menu::-webkit-scrollbar { width: 8px; }
+        .scrollable-menu::-webkit-scrollbar-thumb { background: var(--active-color); border-radius: 10px; }
+
+        .btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        button { padding: 22px 10px; font-size: 1.1rem; font-weight: 900; background: var(--card-bg); color: var(--text-color); border: 2px solid #333; border-radius: 15px; cursor: pointer; transition: all 0.2s; text-transform: uppercase; }
+        button:hover { border-color: var(--active-color); box-shadow: 0 0 20px var(--active-color); transform: translateY(-3px); color: var(--active-color); }
+
+        #reading-zone { width: 100%; height: 480px; background: var(--card-bg); border: 3px solid #222; border-radius: 40px; position: relative; overflow: hidden; box-shadow: inset 0 0 80px rgba(0,0,0,0.9); display: none; }
+        .guide-bar { position: absolute; top: 50%; left: 0; width: 100%; height: 110px; transform: translateY(-50%); border-top: 1px solid rgba(204, 255, 0, 0.3); border-bottom: 1px solid rgba(204, 255, 0, 0.3); background: linear-gradient(180deg, transparent, rgba(204, 255, 0, 0.08), transparent); z-index: 5; pointer-events: none; }
+        #scrolling-text { position: absolute; width: 100%; left: 0; top: 0; font-size: 3.3rem; line-height: 1.8; font-weight: 900; text-align: center; transition: transform linear; white-space: pre-wrap; padding: 0 20px; box-sizing: border-box; }
+
+        #countdown-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); font-size: 11rem; font-weight: 900; color: var(--active-color); text-shadow: 0 0 50px var(--active-color); z-index: 100; pointer-events: none; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); opacity: 0; }
+        #countdown-overlay.pop { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="stars-container"></div>
+
+<audio id="bgm-player" loop>
+    <source src="배경음.mp3" type="audio/mpeg">
+</audio>
+
+<button id="top-left-back" onclick="handleUniversalBack()">←</button>
+
+<div id="game-container">
+    <div id="status-bar">LIBERTY OF ENGLISH</div>
+
+    <div id="main-screen" class="screen active">
+        <h2 style="font-size: 2.5rem; margin-bottom: 20px;">CHOOSE CATEGORY</h2>
+        <div class="btn-group">
+            <button onclick="showSubLevels('phonics')">PHONICS</button>
+            <button onclick="showSubLevels('basic')">BASIC</button>
+            <button onclick="showSubLevels('pro')">PRO</button>
+        </div>
+    </div>
+
+    <div id="sub-screen" class="screen">
+        <h2 id="sub-title" style="font-size: 2rem; margin-bottom: 10px;">SELECT LEVEL</h2>
+        <div id="sub-level-list" class="scrollable-menu"></div>
+    </div>
+
+    <div id="speed-screen" class="screen">
+        <h2 style="font-size: 2.5rem; margin-bottom: 20px;">CHOOSE SPEED</h2>
+        <div class="btn-group">
+            <button onclick="startGame(2.5)">SLOW</button>
+            <button onclick="startGame(1.5)">NORMAL</button>
+            <button onclick="startGame(0.8)">FAST</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="reading-zone">
+            <div class="guide-bar"></div>
+            <div id="scrolling-text"></div>
+        </div>
+    </div>
+
+    <div id="countdown-overlay">READY</div>
+
+    <div id="result-screen" class="screen">
+        <h2 style="font-size: 4rem;">EXCELLENT!</h2>
+        <button onclick="location.reload()" style="width: 250px; margin: 0 auto; border-color: var(--active-color);">PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+    // [소리 생성기 - 비프음용]
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq, duration) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const bgm = document.getElementById('bgm-player');
+
+    // [데이터 생략 - 기존 지문 동일]
+  const gameData = {
+        phonics: [
+            { t: "1) Short Vowel A", c: "A cat.\nA cat sat.\nA cat sat on a mat.\nA fat cat sat on a mat.\nA rat ran.\nA rat ran to the cat.\nA fat cat and a rat.\nThey sat on a mat." },
+            { t: "2) Short Vowel E", c: "A hen.\nA red hen.\nA red hen in a net.\nTen men.\nTen men met a hen.\nTen men fed the red hen.\nBen has a pet.\nBen's pet is a red hen.\nGet the net, Ben!" },
+            { t: "3) Short Vowel I", c: "A pig.\nA big pig.\nA big pig has a wig.\nA big pig hid in a bin.\nSix kids.\nSix kids sit.\nSix kids sit on a hill.\nTim has a fin.\nTim can win.\nTim and the big pig." },
+            { t: "4) Short Vowel O", c: "A dog.\nA hot dog.\nA hot dog on a log.\nA fox.\nA fox in a box.\nA fox sat on a dot.\nMom has a mop.\nMom mops the pot.\nBob got a hot pot.\nBob put it on a log." },
+            { t: "5) Short Vowel U", c: "A bug.\nA bug in a rug.\nA bug in a sun.\nA pup.\nA pup in the mud.\nA pup ran for fun.\nRun, pup, run!\nCut the nut.\nA nut is in a cup.\nBud has a gum." },
+            { t: "6) Short Vowel Mix", c: "A cat and a dog.\nA fat cat sat on a log.\nA big dog ran to the sun.\nTen men met a pig.\nA red hen is in a box.\nBen has a pet bug.\nA pup hid in a bin.\nMom fed the fat cat.\nSix kids had fun.\nGet the mop and the cup.\nA rat sat on a rug.\nTim got a hot nut." },
+            { t: "7) Long Vowel A", c: "A cake.\nA cake on a plate.\nJake made a cake.\nKate has a cane.\nKate went to the lake.\nDave has a vase.\nDave is at the gate.\nTake a cake to the lake.\nWake up, Jake!\nIt is a late game." },
+            { t: "8) Long Vowel E", c: "A bee.\nA bee in a tree.\nI see a green bee.\nA leaf.\nA leaf on a seat.\nWe eat meat.\nKeep the seed.\nDeep in the sea.\nFeel the feet.\nMeet me at the tree." },
+            { t: "9) Long Vowel I", c: "A kite.\nA white kite.\nMike likes the kite.\nFive mice.\nFive mice ride a bike.\nA nice smile.\nTime to dine.\nNine pine trees.\nMike can ride a bike.\nLife is fine." },
+            { t: "10) Long Vowel O", c: "A rose.\nA red rose.\nA nose on a rose.\nA rope.\nA rope for a goat.\nA hole in a hose.\nHope has a bone.\nRose is at home.\nGo to the dome.\nNote the pole." },
+            { t: "11) Long Vowel U", c: "A flute.\nA cute flute.\nLuke plays a flute.\nA mule.\nA huge mule.\nA June bug.\nA tube of glue.\nUse the cube.\nLuke is cute.\nDuke is on a mule." },
+            { t: "12) Long Vowel Mix", c: "Jake likes to bake.\nA bee is on a rose.\nMike has a huge kite.\nKate ate a green cake.\nRide a bike to the lake.\nHope saw a cute mule.\nDave has five seeds.\nTake a note on the flute.\nWe eat at home.\nWake up at nine.\nSee the white gate.\nA mouse has a bone." },
+            { t: "13) Short Vowel Boss", c: "A cat sat on a mat.\nA dog ran in the sun.\nBen had a red hen.\nTim hid a big wig.\nMom mops the hot pot.\nA bug is on a rug.\nTen men fed a pup.\nGet a box for the fox.\nSix kids sat on a log.\nBud has a cup and a nut.\nA rat ran to a bin.\nPat the fat cat.\nDid the pig win?\nA red pen is in a net.\nPop the big gum.\nRun to the mud.\nDon got a pet.\nIt is a big pet.\nFun in the sun.\nYes, yes, yes!" },
+            { t: "14) Long Vowel Boss", c: "Jake and Kate made a cake.\nMike likes to ride a bike.\nRose has a red rose at home.\nLuke plays a cute flute.\nWe see a green tree by the lake.\nFive mice ate the white rice.\nTake the rope to the gate.\nDave and Mike dine at nine.\nHope has a huge blue vase.\nKeep the seed in the hole.\nMeet me at the pine tree.\nJane made a note on a plate.\nTime to wake up and bake.\nA mule can use a tube.\nLife is June.\nFeel the breeze on the sea.\nTake a ride in the zone.\nSmile at the white kite.\nKate is late for the game.\nSee you at the gate!" }
+        ],
+        basic: [{
+    t: "Level 1: My School",
+    c: "I go to school.\nI like my school.\nMy school is big.\nI see my teacher.\nI see my desk.\nI have a bag.\nI have a pencil.\nI study hard here.\nSchool is very fun."
+  },
+  {
+    t: "Level 2: My Family",
+    c: "I love my family.\nI have a father.\nI have a mother.\nI have a brother.\nWe live in a house.\nWe eat dinner together.\nMy mom is kind.\nMy dad is tall.\nWe are very happy."
+  },
+  {
+    t: "Level 3: Favorite Food",
+    c: "I like many foods.\nI like sweet apples.\nI like warm bread.\nPizza is my favorite.\nIt has much cheese.\nI drink cold milk.\nMilk is good for me.\nI eat lunch at noon.\nFood is very yummy."
+  },
+  {
+    t: "Level 4: The Weather",
+    c: "Today the weather is sunny.\nThe bright sun is high.\nI feel very warm now.\nSometimes it is rainy.\nI wear my yellow raincoat.\nI hold a big umbrella.\nThe wind blows softly today.\nI like the cool breeze.\nWhite clouds are in the sky.\nIt is a beautiful day."
+  },
+  {
+    t: "Level 5: My Hobby",
+    c: "I have a fun hobby.\nI like playing soccer outside.\nI run fast on grass.\nI kick the black ball.\nMy friends play with me.\nWe are a great team.\nI also like reading books.\nBooks have many cool stories.\nI read books every night.\nPlaying and reading are fun."
+  },
+  {
+    t: "Level 6: My Daily Routine",
+    c: "I wake up very early.\nI wash my face first.\nI eat a healthy breakfast.\nThen I go to school.\nI study English and math.\nI come home at four.\nI do my homework quickly.\nThen I play with friends.\nI take a warm bath.\nI go to sleep early.\nMy day is very busy."
+  },
+  {
+    t: "Level 7: Lovely Pets",
+    c: "I have a small dog,\nand his name is Max.\nMax has soft brown hair\nbecause he is a poodle.\nHe barks when I come,\nbut he is very kind.\nI give him some water,\nand he wags his tail.\nWe go to the park\nbecause he likes to run.\nHe is my best pet,\nand I love him much.\nMax is my happy friend."
+  },
+  {
+    t: "Level 8: Best Friends",
+    c: "My best friend is Sam,\nand we go to school.\nWe like to play games,\nbut we also study hard.\nSam is very smart and\nhe helps me with math.\nI help him with sports\nbecause I run very fast.\nWe share our yummy snacks\nduring the lunch time period.\nWe never fight each other\nbecause we respect our minds.\nI am happy with Sam,\nand he is happy too."
+  },
+  {
+    t: "Level 9: Four Seasons",
+    c: "There are four seasons in\na long and beautiful year.\nSpring is very warm and\nmany pretty flowers bloom now.\nSummer is very hot, so\nwe go to the sea.\nWe swim in the water\nand eat cold ice cream.\nFall is very cool and\nthe leaves turn red and yellow.\nWinter is very cold, but\nwe can see white snow.\nI like to make a\nbig and round snowman then.\nEvery season is special and\nI like them all very much."
+  },
+  {
+    t: "Level 10: My Dream",
+    c: "I have a big dream\nfor my bright future days.\nI want to be a\ngreat and famous doctor soon.\nI want to help people\nwho are sick and tired.\nTo be a good doctor,\nI study science very hard.\nI also read many books\nabout the human body system.\nSometimes the study is hard,\nbut I do not stop.\nMy parents always cheer me\nand they believe in me.\nI will work very hard\nto make my dream real.\nHelping others makes me happy\nand gives me great power.\nI am ready to fly."
+  }],
+        pro: [
+  {
+    t: "Level 1: Inspiration (Great Quotes)",
+    c: "Success is not final,\nfailure is not fatal.\nIt is the courage to continue\nthat counts in the end.\nBelieve you can and\nyou are halfway there.\nYour time is limited,\nso don't waste it\nliving someone else's life.\nThe only way to do\ngreat work is to\nlove what you do.\nIf you haven't found it yet,\nkeep looking and don't settle."
+  },
+  {
+    t: "Level 2: The Power of Habits",
+    c: "We are what we\nrepeatedly do every single day.\nExcellence, then, is not\nan act but a habit.\nSmall habits make a\nbig difference over time.\nIf you plant a seed,\nyou must water it daily.\nConsistency is the key to\nunlocking your hidden potential.\nDo not focus on the goal,\nbut focus on the system.\nChange your habits and\nyou will change your life."
+  },
+  {
+    t: "Level 3: Wonders of the World",
+    c: "The world is full of\namazing and ancient wonders.\nFrom the Great Wall of China\nto the Pyramids of Giza,\nhumanity has built great things.\nThese structures tell us stories\nof our ancestors' incredible wisdom.\nThey used simple tools to\nmove giant and heavy stones.\nIt took thousands of people\nand many decades to finish.\nWe must preserve these sites\nfor the future generations to see.\nEvery stone holds a secret."
+  },
+  {
+    t: "Level 4: Art and Creativity",
+    c: "Creativity is intelligence having fun\nin a world of colors.\nEvery child is an artist,\nbut the problem is staying one.\nArt speaks where words are\nunable to explain the soul.\nDo not be afraid of\nmaking mistakes while creating.\nImperfection is a form of\nunique and beautiful expression.\nPaint your own picture of life\nwith the colors of your dreams.\nImagination is the beginning of\nevery great human achievement."
+  },
+  {
+    t: "Level 5: Space Exploration",
+    c: "Space is the final frontier\nof human curiosity and science.\nFor centuries, humans looked at\nthe stars and wondered why.\nNow, we send powerful rockets\nto explore the red planet Mars.\nSpace exploration helps us\nunderstand the origin of Earth.\nIt challenges our technology to\nreach beyond the solar system.\nAstronauts live in zero gravity\non the International Space Station.\nThey conduct experiments that\ncannot be done on our planet.\nThe universe is vast and\nwe have just started our journey."
+  },
+  {
+    t: "Level 6: The Mystery of the Ocean",
+    c: "The ocean covers more than\nseventy percent of our planet.\nHowever, we have explored only\na small fraction of its depths.\nDeep under the blue water,\nstrange and glowing creatures live.\nHigh pressure and total darkness\nmake it a very harsh place.\nScientists use robotic submarines to\ndive into the Mariana Trench.\nThey find new species that\nlook like they are from aliens.\nThe ocean regulates our climate\nand provides oxygen for us.\nWe must protect this blue heart\nof our beautiful home Earth."
+  },
+  {
+    t: "Level 7: Artificial Intelligence",
+    c: "Artificial Intelligence is changing the way\nwe live and work today.\nAI can process massive data\nfaster than any human brain.\nIt helps doctors diagnose diseases\nwith incredible speed and accuracy.\nSelf-driving cars use AI to\nnavigate through busy city streets.\nHowever, some people worry about\nthe ethics of machine learning.\nCan a machine truly understand\nhuman emotions and moral values?\nWe must develop AI responsibly\nto benefit all of humanity.\nThe future of AI depends on\nhow we choose to use it."
+  },
+  {
+    t: "Level 8: Environmental Protection",
+    c: "Our planet is facing a\nserious crisis of climate change.\nRising temperatures are melting ice\nin the Arctic and Antarctic regions.\nThis causes the sea levels\nto rise and threaten coastal cities.\nPollution from plastic waste is\nkilling millions of sea animals.\nWe must reduce our carbon footprint\nby using renewable energy sources.\nSolar and wind power are\nclean alternatives to fossil fuels.\nEvery small action matters, like\nrecycling or planting a tree.\nWe do not inherit the Earth\nfrom our humble ancestors;\nwe borrow it from our children.\nIt is time to act together\nto save our only home."
+  },
+  {
+    t: "Level 9: History of Great Inventions",
+    c: "Inventions have shaped the course\nof human history for millennia.\nThe invention of the wheel\nrevolutionized transportation and trade.\nLater, the printing press allowed\nknowledge to spread to everyone.\nBefore that, books were rare\nand very expensive for common people.\nIn the nineteenth century, electricity\nlit up the dark nights forever.\nThen, the steam engine powered\nthe great Industrial Revolution.\nIn modern times, the Internet\nconnected the whole world instantly.\nEvery invention started as a\nsimple idea in a curious mind.\nThomas Edison failed a thousand times\nbefore he made the light bulb.\nNever give up on your ideas,\nbecause they might change the world."
+  },
+  {
+    t: "Level 10: A Vision for the Future",
+    c: "I have a dream that\none day we will live in peace.\nA world where every child\nhas the right to learn and grow.\nTechnology should not divide us\nbut bring us closer than before.\nWe will build sustainable cities\nthat live in harmony with nature.\nDiseases that cause pain today\nwill be cured by future science.\nWe will look back at today\nas the beginning of a new era.\nProgress is not just about machines,\nbut about the kindness of hearts.\nLet us work for a world\nwhere justice flows like water.\nThe future is not something\nthat simply happens to us.\nIt is something we create\nwith our vision and our hands.\nBelieve in the power of tomorrow."
+  }
+]
+    };
+
+    let selectedText = '';
+    let gameTimer;
+    let currentActiveScreen = 'main-screen';
+
+    function createStars() {
+        const container = document.getElementById('stars-container');
+        for (let i = 0; i < 150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            const size = Math.random() * 3 + 'px';
+            star.style.width = size; star.style.height = size;
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            container.appendChild(star);
+        }
+    }
+    createStars();
+
+    function navTo(screenId) {
+        currentActiveScreen = screenId;
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        document.getElementById('reading-zone').style.display = 'none';
+        document.getElementById('top-left-back').style.display = (screenId === 'main-screen') ? 'none' : 'flex';
+        if(screenId === 'main-screen' || screenId === 'result-screen') stopMusic();
+    }
+
+    function handleUniversalBack() {
+        if (currentActiveScreen === 'game-screen') abortGame();
+        else if (currentActiveScreen === 'speed-screen') navTo('sub-screen');
+        else if (currentActiveScreen === 'sub-screen') navTo('main-screen');
+        else if (currentActiveScreen === 'result-screen') navTo('main-screen');
+    }
+
+    function abortGame() {
+        clearTimeout(gameTimer);
+        stopMusic();
+        const scrollTextEl = document.getElementById('scrolling-text');
+        scrollTextEl.style.transition = 'none';
+        scrollTextEl.style.transform = 'translateY(0)';
+        navTo('sub-screen');
+    }
+
+    function stopMusic() {
+        bgm.pause();
+        bgm.currentTime = 0;
+    }
+
+    function showSubLevels(cat) {
+        const list = document.getElementById('sub-level-list');
+        list.innerHTML = '';
+        document.getElementById('sub-title').innerText = cat.toUpperCase() + " SELECTION";
+        gameData[cat].forEach((item) => {
+            const btn = document.createElement('button');
+            btn.innerHTML = item.t;
+            btn.onclick = () => { selectedText = item.c; navTo('speed-screen'); };
+            list.appendChild(btn);
+        });
+        navTo('sub-screen');
+    }
+
+    async function startGame(speedMultiplier) {
+        navTo('game-screen');
+        const scrollTextEl = document.getElementById('scrolling-text');
+        const countdownEl = document.getElementById('countdown-overlay');
+        const statusBar = document.getElementById('status-bar');
+
+        document.getElementById('reading-zone').style.display = 'block';
+        scrollTextEl.innerText = selectedText;
+        scrollTextEl.style.transition = 'none';
+        scrollTextEl.style.transform = `translateY(240px)`;
+        statusBar.innerText = "READY...";
+
+        // 🎵 음악 속도 조절 설정
+        if (speedMultiplier >= 2.0) bgm.playbackRate = 0.8;       // SLOW
+        else if (speedMultiplier >= 1.0) bgm.playbackRate = 1.0;  // NORMAL
+        else bgm.playbackRate = 1.25;                            // FAST
+
+        const counts = ["3", "2", "1", "GO!"];
+        for (let i = 0; i < counts.length; i++) {
+            if(currentActiveScreen !== 'game-screen') return;
+            
+            // 삐 삐 삐 띠~ 비프음
+            if (i < 3) playBeep(800, 0.1);
+            else {
+                playBeep(1200, 0.5);
+                bgm.play(); // 'GO!' 할 때 배경음악 시작
+            }
+            
+            countdownEl.innerText = counts[i];
+            countdownEl.classList.remove('pop');
+            void countdownEl.offsetWidth; 
+            countdownEl.classList.add('pop');
+            await new Promise(r => setTimeout(r, 1050));
+        }
+        
+        if(currentActiveScreen !== 'game-screen') return;
+        countdownEl.classList.remove('pop');
+        statusBar.innerText = "READ OUT LOUD!";
+
+        const textHeight = scrollTextEl.offsetHeight;
+        const duration = (textHeight / 55) * speedMultiplier + 2; 
+
+        scrollTextEl.style.transition = `transform ${duration}s linear`;
+        scrollTextEl.style.transform = `translateY(-${textHeight}px)`;
+
+        gameTimer = setTimeout(() => {
+            if(currentActiveScreen === 'game-screen') navTo('result-screen');
+        }, duration * 1000);
+    }
+</script>
+
+</body>
+</html>
